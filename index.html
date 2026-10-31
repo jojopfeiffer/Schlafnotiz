@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Schlafnotiz</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1a2638;--line:#34445b;--text:#f4f6fb;--muted:#aab7ca;--accent:#8ed7c2;--accent2:#a7b7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101827,#172238 70%,#111a2a);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:auto;padding:22px 15px 50px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.eyebrow{color:var(--accent);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}h1{font-size:1.8rem;margin:.15rem 0}h2{font-size:1.15rem;margin:0 0 14px}.panel{background:rgba(26,38,56,.94);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #0002}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;color:var(--muted);font-size:.88rem;margin-bottom:6px}input,select,textarea{width:100%;background:#111b2a;color:var(--text);border:1px solid #42516a;border-radius:11px;padding:12px;font:inherit;min-height:45px}input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:9px;margin:10px 0;color:var(--text)}.check label{margin:0;color:var(--text)}.wide{grid-column:1/-1}.sub{color:var(--muted);font-size:.85rem;line-height:1.45}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:#10221f;font-weight:700;font-size:.96rem;cursor:pointer}button.secondary{background:#29384e;color:var(--text);border:1px solid #42516a}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#111b2a;border-radius:14px;padding:13px}.stat b{font-size:1.3rem;display:block;color:var(--accent)}.stat span{font-size:.78rem;color:var(--muted)}.entry{border-top:1px solid var(--line);padding:12px 0}.entry:first-child{border:0}.entryhead{display:flex;justify-content:space-between;gap:12px}.tag{color:var(--accent2);font-size:.82rem}.bar{height:8px;background:#101827;border-radius:99px;overflow:hidden;margin-top:8px}.bar span{display:block;height:100%;background:var(--accent);border-radius:99px}.empty{color:var(--muted);padding:12px 0}.smallbtn{padding:7px 10px;font-size:.8rem}.foot{font-size:.78rem;color:var(--muted);line-height:1.5;margin-top:18px}
+.trendlegend{font-size:.8rem;color:var(--muted)}canvas{height:210px}button[aria-pressed="true"]{background:var(--accent);color:#10221f;border-color:var(--accent)}@media(max-width:480px){.grid{grid-template-columns:1fr 1fr}.panel{padding:15px}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#8ed7c2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schlafnotiz">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</head>
+<body><main>
+<header class="head"><div><div class="eyebrow">Dein privates Schlaftagebuch</div><h1>Schlafnotiz <span aria-hidden="true">☾</span></h1><div class="sub">Eintragen. Beobachten. Muster entdecken.</div></div></header>
+<section class="panel">
+<h2>Letzte Nacht eintragen</h2>
+<form id="sleepForm">
+<div class="grid">
+<div><label for="date">Datum (Nacht begann)</label><input id="date" type="date" required></div>
+<div><label for="quality">Schlafqualität</label><select id="quality" required><option value="">Bitte wählen</option><option value="1">1 · Sehr schlecht</option><option value="2">2 · Eher schlecht</option><option value="3">3 · Mittel</option><option value="4">4 · Gut</option><option value="5">5 · Sehr gut</option></select></div>
+<div><label for="bed">Ins Bett gegangen</label><input id="bed" type="time" value="23:00" required></div>
+<div><label for="asleep">Eingeschlafen</label><input id="asleep" type="time" value="23:30" required></div>
+<div><label for="wake">Aufgewacht</label><input id="wake" type="time" value="07:00" required></div>
+<div><label for="rise">Aufgestanden</label><input id="rise" type="time" value="07:15" required></div>
+<div><label for="awakeMins">Nachts wach (Minuten)</label><input id="awakeMins" type="number" min="0" max="600" value="0"></div>
+<div><label for="stressLevel">Stress (1–5, optional)</label><select id="stressLevel"><option value="">Nicht angegeben</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+</div>
+<div style="margin-top:14px">
+<div class="check"><input id="alcohol" type="checkbox"><label for="alcohol">Alkohol getrunken</label></div>
+<div class="check"><input id="stress" type="checkbox"><label for="stress">Stress erlebt</label></div>
+<div class="check"><input id="meds" type="checkbox"><label for="meds">Medikamente genommen</label></div>
+<div id="medDetails" hidden class="grid"><div class="wide"><label for="medName">Medikament / Notiz (optional)</label><input id="medName" placeholder="Name, Dosis oder Uhrzeit"></div></div>
+<div class="check"><input id="period" type="checkbox"><label for="period">Periode gehabt</label></div>
+<div class="check"><input id="nap" type="checkbox"><label for="nap">Tagsüber geschlafen</label></div>
+<div id="napDetails" hidden><label for="napMins">Dauer des Tagschlafs (Minuten)</label><input id="napMins" type="number" min="0" max="600" value="0"></div>
+<div style="margin-top:10px"><label for="notes">Notizen (optional)</label><textarea id="notes" rows="2" placeholder="Besonderheiten, Stimmung …"></textarea></div>
+</div>
+<div class="actions"><button type="submit">Eintrag speichern</button><button type="button" class="secondary" id="reset">Formular leeren</button></div>
+<p class="sub" id="formMsg" role="status"></p>
+</form>
+</section>
+<section class="panel"><h2>Deine Übersicht</h2><div class="stats"><div class="stat"><b id="avgDuration">—</b><span>Ø Schlafdauer (alle Einträge)</span></div><div class="stat"><b id="avgEff">—</b><span>Ø Schlafeffizienz</span></div><div class="stat"><b id="avgQuality">—</b><span>Ø Schlafqualität / 5</span></div></div><p class="sub">Schlafeffizienz = geschätzte Gesamtschlafzeit ÷ Zeit im Bett × 100. Der Wert ist eine Näherung anhand deiner Angaben.</p></section>
+<section class="panel" id="trendPanel">
+<div class="head"><h2 style="margin:0">Schlaftrends</h2>
+<div class="actions" style="margin:0"><button type="button" class="secondary smallbtn" id="weekBtn" aria-pressed="true">Woche</button><button type="button" class="secondary smallbtn" id="monthBtn" aria-pressed="false">Monat</button></div></div>
+<p class="sub" id="trendCaption">Die letzten 7 Nächte · Schlafdauer und Schlafeffizienz</p>
+<div style="margin:12px 0 18px"><strong>Schlafdauer</strong><canvas id="durationChart" height="210" style="display:block;width:100%;max-width:100%;margin-top:8px" aria-label="Diagramm Schlafdauer"></canvas></div>
+<div><strong>Schlafeffizienz</strong><canvas id="efficiencyChart" height="210" style="display:block;width:100%;max-width:100%;margin-top:8px" aria-label="Diagramm Schlafeffizienz"></canvas></div>
+<p class="sub" id="trendEmpty" hidden>Noch keine Daten für diesen Zeitraum. Speichere Nächte, um Trends zu sehen.</p>
+</section>
+<section class="panel"><div class="head"><h2 style="margin:0">Bisherige Nächte</h2><button class="secondary smallbtn" id="export">CSV exportieren</button></div><div id="entries" class="empty">Noch keine Einträge. Trage deine erste Nacht oben ein.</div></section>
+<p class="foot">Deine Einträge werden in diesem Browser auf diesem Gerät gespeichert (localStorage). Sie werden nicht an einen Server übertragen. Beim Löschen der Browserdaten können sie verloren gehen – exportiere daher gelegentlich eine CSV-Sicherung. Diese App ist ein persönliches Protokoll und ersetzt keine medizinische Beratung.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const STORE='schlafnotiz.entries.v1';
+let records=[];
+try{records=JSON.parse(localStorage.getItem(STORE)||'[]')}catch(e){records=[]}
+const today=new Date(); $('date').value=new Date(today.getTime()-86400000).toISOString().slice(0,10);
+$('meds').addEventListener('change',()=> $('medDetails').hidden=!$('meds').checked);
+$('nap').addEventListener('change',()=> $('napDetails').hidden=!$('nap').checked);
+function minutes(t){const [h,m]=t.split(':').map(Number);return h*60+m}
+function span(start,end){let n=end-start;if(n<0)n+=1440;return n}
+function fmt(min){if(!Number.isFinite(min))return '—';return `${Math.floor(min/60)} h ${Math.round(min%60)} min`}
+function calculate(r){
+ const bedToRise=span(minutes(r.bed),minutes(r.rise));
+ const sleepSpan=span(minutes(r.asleep),minutes(r.wake));
+ const inBed=bedToRise;
+ const sleep=Math.max(0,sleepSpan-(Number(r.awakeMins)||0));
+ return {inBed,sleep,eff:inBed?Math.min(100,sleep/inBed*100):0}
+}
+
+let trendRange='week';
+function drawChart(canvasId, data, valueKey, maxValue, unit, colorLabel){
+ const canvas=$(canvasId),ctx=canvas.getContext('2d');
+ const dpr=window.devicePixelRatio||1, width=Math.max(280,canvas.clientWidth||320),height=210;
+ canvas.width=width*dpr;canvas.height=height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,width,height);
+ const pad={l:42,r:12,t:12,b:35},cw=width-pad.l-pad.r,ch=height-pad.t-pad.b;
+ ctx.font='11px system-ui';ctx.strokeStyle='#34445b';ctx.fillStyle='#aab7ca';ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){const y=pad.t+ch*i/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(width-pad.r,y);ctx.stroke();ctx.fillText((maxValue*(1-i/4)).toFixed(valueKey==='eff'?'0':'1')+unit,3,y+4)}
+ const n=data.length,slot=cw/Math.max(n,1),barW=Math.min(24,slot*.58);
+ data.forEach((item,i)=>{
+   const val=item[valueKey],x=pad.l+i*slot+(slot-barW)/2;
+   if(val!==null&&Number.isFinite(val)){const h=Math.max(0,ch*val/maxValue);ctx.fillStyle='#8ed7c2';ctx.fillRect(x,pad.t+ch-h,barW,h)}
+   const label=item.label;ctx.save();ctx.translate(pad.l+i*slot+slot/2,height-pad.b+8);ctx.rotate(n>10?-Math.PI/3:0);ctx.textAlign=n>10?'right':'center';ctx.fillStyle='#aab7ca';ctx.fillText(label,0,0);ctx.restore();
+ });
+}
+function renderTrends(){
+ const now=new Date();now.setHours(12,0,0,0);
+ const days=trendRange==='week'?7:30;
+ const start=new Date(now);start.setDate(now.getDate()-(days-1));
+ const map=new Map(records.map(r=>[r.date,r]));
+ const data=[];
+ for(let i=0;i<days;i++){
+  const day=new Date(start);day.setDate(start.getDate()+i);
+  const key=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');
+  const r=map.get(key),c=r?calculate(r):null;
+  data.push({label:days===7?day.toLocaleDateString('de-DE',{weekday:'short'}):String(day.getDate()),sleep:c?c.sleep/60:null,eff:c?c.eff:null});
+ }
+ const has=data.some(d=>d.sleep!==null);
+ $('trendEmpty').hidden=has;
+ $('durationChart').style.display=has?'block':'none';$('efficiencyChart').style.display=has?'block':'none';
+ $('trendCaption').textContent=trendRange==='week'?'Die letzten 7 Tage · fehlende Nächte bleiben leer':'Die letzten 30 Tage · fehlende Nächte bleiben leer';
+ if(!has)return;
+ drawChart('durationChart',data,'sleep',12,' h','Schlafdauer');
+ drawChart('efficiencyChart',data,'eff',100,'%','Effizienz');
+}
+$('weekBtn').onclick=()=>{trendRange='week';$('weekBtn').setAttribute('aria-pressed','true');$('monthBtn').setAttribute('aria-pressed','false');renderTrends()};
+$('monthBtn').onclick=()=>{trendRange='month';$('weekBtn').setAttribute('aria-pressed','false');$('monthBtn').setAttribute('aria-pressed','true');renderTrends()};
+window.addEventListener('resize',renderTrends);
+
+function save(){localStorage.setItem(STORE,JSON.stringify(records))}
+function render(){
+ const list=$('entries');list.innerHTML='';
+ if(!records.length){list.className='empty';list.textContent='Noch keine Einträge. Trage deine erste Nacht oben ein.'}
+ else{
+ list.className='';
+ [...records].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+ const c=calculate(r),el=document.createElement('div');el.className='entry';
+ const top=document.createElement('div');top.className='entryhead';
+ const left=document.createElement('div');left.innerHTML=`<strong>${r.date}</strong><div class="sub">${fmt(c.sleep)} Schlaf · ${fmt(c.inBed)} im Bett · Qualität ${r.quality}/5</div>`;
+ const right=document.createElement('div');right.style.textAlign='right';right.innerHTML=`<strong class="tag">${c.eff.toFixed(1)}%</strong><div class="sub">Effizienz</div>`;
+ const del=document.createElement('button');del.className='secondary smallbtn';del.textContent='Löschen';del.setAttribute('aria-label','Eintrag löschen '+r.date);del.onclick=()=>{if(confirm('Diesen Eintrag löschen?')){records=records.filter(x=>x.id!==r.id);save();render()}};
+ right.appendChild(del);top.append(left,right);el.appendChild(top);
+ const bar=document.createElement('div');bar.className='bar';const fill=document.createElement('span');fill.style.width=c.eff+'%';bar.appendChild(fill);el.appendChild(bar);
+ const tags=[r.alcohol?'Alkohol':'',r.stress?'Stress':'',r.meds?'Medikamente':'',r.period?'Periode':'',r.nap?'Tagschlaf':''].filter(Boolean);
+ if(tags.length){const p=document.createElement('p');p.className='sub';p.textContent=tags.join(' · ');el.appendChild(p)}
+ if(r.notes){const p=document.createElement('p');p.className='sub';p.textContent=r.notes;el.appendChild(p)}
+ list.appendChild(el)
+ })}
+ const cs=records.map(calculate),n=cs.length;
+ $('avgDuration').textContent=n?fmt(cs.reduce((s,c)=>s+c.sleep,0)/n):'—';
+ $('avgEff').textContent=n?(cs.reduce((s,c)=>s+c.eff,0)/n).toFixed(1)+'%':'—';
+ $('avgQuality').textContent=n?(records.reduce((s,r)=>s+Number(r.quality),0)/n).toFixed(1):'—';
+ renderTrends();
+}
+$('sleepForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const r={id:Date.now().toString(),date:$('date').value,bed:$('bed').value,asleep:$('asleep').value,wake:$('wake').value,rise:$('rise').value,awakeMins:$('awakeMins').value,quality:$('quality').value,alcohol:$('alcohol').checked,stress:$('stress').checked,stressLevel:$('stressLevel').value,meds:$('meds').checked,medName:$('medName').value,period:$('period').checked,nap:$('nap').checked,napMins:$('napMins').value,notes:$('notes').value.trim()};
+ const c=calculate(r);if(c.inBed<=0){$('formMsg').textContent='Bitte prüfe die Schlafzeiten.';return}
+ records=records.filter(x=>x.date!==r.date);records.push(r);save();render();$('formMsg').textContent='Eintrag gespeichert. Schlafeffizienz: '+c.eff.toFixed(1)+'%';
+});
+$('reset').onclick=()=>{$('sleepForm').reset();$('date').value=new Date(Date.now()-86400000).toISOString().slice(0,10);$('medDetails').hidden=true;$('napDetails').hidden=true;$('formMsg').textContent=''};
+$('export').onclick=()=>{
+ const headers=['Datum','Ins Bett','Eingeschlafen','Aufgewacht','Aufgestanden','Wach nachts Min','Schlafdauer Min','Zeit im Bett Min','Schlafeffizienz Prozent','Qualität','Alkohol','Stress','Stresslevel','Medikamente','Medikamentnotiz','Periode','Tagschlaf','Tagschlaf Min','Notizen'];
+ const rows=records.map(r=>{const c=calculate(r);return [r.date,r.bed,r.asleep,r.wake,r.rise,r.awakeMins,c.sleep,c.inBed,c.eff.toFixed(1),r.quality,r.alcohol,r.stress,r.stressLevel,r.meds,r.medName,r.period,r.nap,r.napMins,r.notes]});
+ const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');
+ const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='schlafnotiz-export.csv';a.click();URL.revokeObjectURL(url)
+};
+render();
+</script></body></html>
