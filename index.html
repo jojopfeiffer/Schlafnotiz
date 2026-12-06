@@ -44,7 +44,7 @@ main{max-width:760px;margin:auto;padding:22px 15px 50px}.head{display:flex;align
 </section>
 <section class="panel"><h2>Deine Übersicht</h2><div class="stats"><div class="stat"><b id="avgDuration">—</b><span>Ø Schlafdauer (alle Einträge)</span></div><div class="stat"><b id="avgEff">—</b><span>Ø Schlafeffizienz</span></div><div class="stat"><b id="avgQuality">—</b><span>Ø Schlafqualität / 5</span></div></div><p class="sub">Schlafeffizienz = geschätzte Gesamtschlafzeit ÷ Zeit im Bett × 100. Der Wert ist eine Näherung anhand deiner Angaben.</p></section>
 <section class="panel"><h2>Zusammenhänge entdecken</h2><p class="sub">Vergleicht deine durchschnittliche Schlafdauer bei vorhandenen Angaben. Beobachtungen sind keine Beweise für Ursache und Wirkung. Für jede Gruppe werden mindestens 3 Nächte benötigt.</p><div id="correlations" class="empty">Sobald genügend Einträge vorhanden sind, erscheinen hier erste Vergleiche.</div></section>
-<section class="panel"><div class="head"><h2 style="margin:0">Bisherige Nächte</h2><button class="secondary smallbtn" id="export">CSV exportieren</button></div><div id="entries" class="empty">Noch keine Einträge. Trage deine erste Nacht oben ein.</div></section>
+<section class="panel"><div class="head"><h2 style="margin:0">Bisherige Nächte</h2><div class="actions"><button class="secondary smallbtn" id="export">CSV exportieren</button><button class="secondary smallbtn" id="import">CSV importieren</button></div></div><input type="file" id="csvFile" accept=".csv,text/csv" hidden><p class="sub" id="importMsg" role="status"></p><div id="entries" class="empty">Noch keine Einträge. Trage deine erste Nacht oben ein.</div></section>
 <p class="foot">Deine Einträge werden in diesem Browser auf diesem Gerät gespeichert (localStorage). Sie werden nicht an einen Server übertragen. Beim Löschen der Browserdaten können sie verloren gehen – exportiere daher gelegentlich eine CSV-Sicherung. Diese App ist ein persönliches Protokoll und ersetzt keine medizinische Beratung.</p>
 </main>
 <script>
@@ -116,5 +116,25 @@ $('export').onclick=()=>{
  const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='schlafnotiz-export.csv';a.click();URL.revokeObjectURL(url);
 };
+
+function parseCSV(text){
+ text=text.replace(/^\uFEFF/,''); const rows=[]; let row=[], field='', quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++;}else if(quoted||field===''){quoted=!quoted;}else throw Error('Ungültige CSV-Datei.');}else if(!quoted&&c===';'){row.push(field);field='';}else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(v=>v!==''))rows.push(row);row=[];field='';}else field+=c;}
+ if(quoted)throw Error('Unvollständige CSV-Datei.');row.push(field);if(row.some(v=>v!==''))rows.push(row);return rows;
+}
+function importRows(text, existing){
+ const rows=parseCSV(text), headers=rows.shift()||[];
+ const required=['Datum','Ins Bett','Eingeschlafen','Aufgewacht','Aufgestanden'];
+ if(!required.every(h=>headers.includes(h)))throw Error('Bitte eine Schlafnotiz-CSV auswählen.');
+ const seen=new Set(existing.map(r=>r.date)), added=[];let skipped=0;
+ for(const row of rows){if(row.length!==headers.length)throw Error('Eine CSV-Zeile ist unvollständig.');const get=h=>row[headers.indexOf(h)]??'';const date=get('Datum');const times=required.slice(1).map(get);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||!times.every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw Error('Ungültiges Datum oder Uhrzeit in der CSV.');
+ if(seen.has(date)){skipped++;continue;}const yes=h=>/^(true|1|ja)$/i.test(get(h));const level=get('Stresslevel'),quality=get('Qualität');
+ added.push({id:'import-'+date,date,bed:times[0],asleep:times[1],wake:times[2],rise:times[3],awakeMins:get('Wach nachts Min'),quality:/^[1-5]$/.test(quality)?quality:'',alcohol:yes('Alkohol'),stressLevel:/^[1-5]$/.test(level)?level:'',meds:yes('Medikamente'),medName:get('Medikamentnotiz'),period:yes('Periode'),nap:yes('Tagschlaf'),napMins:get('Tagschlaf Min'),notes:get('Notizen')});seen.add(date);
+ }return {added,skipped};
+}
+$('import').onclick=()=>$('csvFile').click();
+$('csvFile').onchange=async()=>{const file=$('csvFile').files[0];if(!file)return;try{const {added,skipped}=importRows(await file.text(),records);if(added.length){const next=records.concat(added);localStorage.setItem(STORE,JSON.stringify(next));records=next;render();}$('importMsg').textContent=added.length+' Nächte importiert. '+skipped+' bereits vorhandene Nächte übersprungen.';}catch(e){$('importMsg').textContent='Import nicht möglich: '+e.message;}finally{$('csvFile').value='';}};
+
 render();
 </script></body></html>
